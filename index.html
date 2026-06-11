@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Market Clock" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <title>Market Clock</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <meta name="apple-mobile-web-app-title" content="Market Clock" />
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600&display=swap');
+
+    :root {
+      --bg:        #0a0a0f;
+      --surface:   #13131a;
+      --border:    #1e1e2e;
+      --accent-15: #3b82f6;
+      --accent-1h: #a78bfa;
+      --accent-4h: #34d399;
+      --text-1:    #f0f0f8;
+      --text-2:    #8888a8;
+      --text-3:    #44445a;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text-1);
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      padding-top: calc(var(--safe-top) + 16px);
+      padding-bottom: calc(var(--safe-bot) + 16px);
+      padding-left: 20px;
+      padding-right: 20px;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .header-left h1 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      color: var(--text-1);
+    }
+    .header-left p {
+      font-size: 12px;
+      color: var(--text-2);
+      margin-top: 2px;
+    }
+    .live-clock {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text-2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ── STATUS CARD ── */
+    .status-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .status-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-2);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-3);
+    }
+    .dot.on { background: var(--accent-4h); box-shadow: 0 0 6px var(--accent-4h); animation: pulse 2s infinite; }
+    .dot.warn { background: #f59e0b; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── BIG TOGGLE ── */
+    .toggle-btn {
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: none;
+      font-family: 'Inter', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      letter-spacing: 0.01em;
+      background: var(--accent-15);
+      color: #fff;
+    }
+    .toggle-btn:active { transform: scale(0.97); opacity: 0.85; }
+    .toggle-btn.active { background: #1e1e2e; color: var(--text-2); border: 1px solid var(--border); }
+
+    /* ── SCHEDULE GRID ── */
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 10px;
+    }
+    .schedule-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .schedule-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+    }
+    .sched-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+    .sched-icon.blue  { background: rgba(59,130,246,0.12); }
+    .sched-icon.purple { background: rgba(167,139,250,0.12); }
+    .sched-icon.green { background: rgba(52,211,153,0.12); }
+    .sched-info h3 {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-1);
+    }
+    .sched-info p {
+      font-size: 12px;
+      color: var(--text-2);
+      margin-top: 1px;
+    }
+    .next-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .next-badge.blue   { background: rgba(59,130,246,0.15);  color: #93c5fd; }
+    .next-badge.purple { background: rgba(167,139,250,0.15); color: #c4b5fd; }
+    .next-badge.green  { background: rgba(52,211,153,0.15);  color: #6ee7b7; }
+
+    /* ── NEXT ALERTS STRIP ── */
+    .upcoming-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .upcoming-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .upcoming-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .upcoming-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      width: 52px;
+      flex-shrink: 0;
+    }
+    .upcoming-label {
+      font-size: 12px;
+      color: var(--text-2);
+      flex: 1;
+    }
+    .upcoming-in {
+      font-size: 11px;
+      color: var(--text-3);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .col-blue   { color: #93c5fd; }
+    .col-purple { color: #c4b5fd; }
+    .col-green  { color: #6ee7b7; }
+
+    /* ── PERMISSION NOTICE ── */
+    .notice {
+      background: rgba(245,158,11,0.08);
+      border: 1px solid rgba(245,158,11,0.2);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: #fcd34d;
+      line-height: 1.5;
+    }
+    .notice strong { font-weight: 600; }
+    .notice.hidden { display: none; }
+
+    /* ── FOOTER ── */
+    .footer {
+      font-size: 11px;
+      color: var(--text-3);
+      text-align: center;
+      line-height: 1.6;
+      margin-top: auto;
+    }
+
+    /* ── IOS INSTALL PROMPT ── */
+    .install-prompt {
+      background: var(--surface);
+      border: 1px solid rgba(59,130,246,0.3);
+      border-radius: 14px;
+      padding: 16px;
+      font-size: 13px;
+      color: var(--text-2);
+      line-height: 1.6;
+    }
+    .install-prompt strong { color: var(--text-1); }
+    .install-prompt.hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <h1>Market Clock</h1>
+      <p>Interval alerts — always on</p>
+    </div>
+    <div class="live-clock" id="liveClock">--:--:--</div>
+  </div>
+
+  <!-- INSTALL PROMPT (shown only if not installed as PWA) -->
+  <div class="install-prompt" id="installPrompt">
+    <strong>📲 Add to Home Screen to enable notifications</strong><br>
+    Tap the <strong>Share</strong> button (↑) in Safari → <strong>Add to Home Screen</strong> → then reopen from your home screen.
+  </div>
+
+  <!-- PERMISSION NOTICE -->
+  <div class="notice hidden" id="permNotice">
+    <strong>Notifications blocked.</strong> Go to Settings → Safari → Notifications and allow this site, then tap Enable below.
+  </div>
+
+  <!-- STATUS CARD -->
+  <div class="status-card">
+    <div class="status-row">
+      <span class="status-label">Notifications</span>
+      <div class="status-badge">
+        <div class="dot" id="statusDot"></div>
+        <span id="statusText">Off</span>
+      </div>
+    </div>
+    <div class="status-row">
+      <span class="status-label">Alerts today</span>
+      <div class="status-badge">
+        <span id="alertCount" style="font-family:'JetBrains Mono',monospace; font-size:13px;">—</span>
+      </div>
+    </div>
+    <button class="toggle-btn" id="toggleBtn" onclick="handleToggle()">Enable Notifications</button>
+  </div>
+
+  <!-- SCHEDULE -->
+  <div>
+    <div class="section-title">Alert Schedule</div>
+    <div class="schedule-grid">
+      <div class="schedule-item">
+        <div class="sched-icon blue">⏱</div>
+        <div class="sched-info">
+          <h3>Every 15 minutes</h3>
+          <p>Starting 9:30 AM daily</p>
+        </div>
+        <div class="next-badge blue" id="next15">—</div>
+      </div>
+      <div class="schedule-item">
+        <div class="sched-icon purple">🕐</div>
+        <div class="sched-info">
+          <h3>Every hour</h3>
+          <p>Starting 8:00 AM daily</p>
+        </div>
+        <div class="next-badge purple" id="next1h">—</div>
+      </div>
+      <div class="schedule-item">
+        <div class="sched-icon green">📊</div>
+        <div class="sched-info">
+          <h3>Every 4 hours</h3>
+          <p>Starting 9:00 AM daily</p>
+        </div>
+        <div class="next-badge green" id="next4h">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPCOMING -->
+  <div class="upcoming-strip">
+    <div class="section-title">Next 5 alerts</div>
+    <div class="upcoming-list" id="upcomingList">
+      <div style="color:var(--text-3);font-size:13px;">Enable notifications to see upcoming alerts.</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Market Clock · Runs locally on your device<br>
+    No data sent anywhere · Free forever
+  </div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────
+const SCHEDULES = [
+  { id: '15min', label: '15-min mark',  interval: 15, startH: 9,  startM: 30, color: 'blue',   emoji: '⏱' },
+  { id: '1hr',   label: 'Hour mark',    interval: 60, startH: 8,  startM: 0,  color: 'purple', emoji: '🕐' },
+  { id: '4hr',   label: '4-hour mark',  interval: 240,startH: 9,  startM: 0,  color: 'green',  emoji: '📊' },
+];
+
+let notificationsEnabled = false;
+let scheduledTimers = [];
+let clockInterval = null;
+let upcomingInterval = null;
+
+// ─── SERVICE WORKER ───────────────────────────────────────
+async function registerSW() {
+  if ('serviceWorker' in navigator) {
+    try {
+      await navigator.serviceWorker.register('./sw.js');
+    } catch(e) { console.log('SW reg failed', e); }
+  }
+}
+
+// ─── PWA DETECTION ────────────────────────────────────────
+function isStandalone() {
+  return window.navigator.standalone === true ||
+    window.matchMedia('(display-mode: standalone)').matches;
+}
+
+// ─── CLOCK ────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('liveClock').textContent = `${h}:${m}:${s}`;
+}
+
+// ─── GENERATE ALL ALERT TIMES FOR TODAY ──────────────────
+function getAlertTimesToday(schedule) {
+  const times = [];
+  const now = new Date();
+  const today = new Date(now);
+  today.setSeconds(0, 0);
+
+  let cur = new Date(today);
+  cur.setHours(schedule.startH, schedule.startM, 0, 0);
+
+  const endOfDay = new Date(today);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  while (cur <= endOfDay) {
+    times.push(new Date(cur));
+    cur = new Date(cur.getTime() + schedule.interval * 60000);
+  }
+  return times;
+}
+
+// ─── COUNT TOTAL ALERTS TODAY ─────────────────────────────
+function countAlertsToday() {
+  let total = 0;
+  for (const s of SCHEDULES) {
+    total += getAlertTimesToday(s).length;
+  }
+  return total;
+}
+
+// ─── NEXT OCCURRENCE ─────────────────────────────────────
+function nextOccurrence(schedule) {
+  const now = new Date();
+  const times = getAlertTimesToday(schedule);
+  for (const t of times) {
+    if (t > now) return t;
+  }
+  // Tomorrow
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(schedule.startH, schedule.startM, 0, 0);
+  return tomorrow;
+}
+
+function formatTime(date) {
+  let h = date.getHours();
+  const m = String(date.getMinutes()).padStart(2,'0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${m}`;
+}
+
+function msUntil(date) {
+  return date - new Date();
+}
+
+function formatCountdown(ms) {
+  if (ms < 0) return '';
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+// ─── UPDATE UI ────────────────────────────────────────────
+function updateNextBadges() {
+  const ids = ['next15','next1h','next4h'];
+  SCHEDULES.forEach((s, i) => {
+    const next = nextOccurrence(s);
+    document.getElementById(ids[i]).textContent = formatTime(next);
+  });
+}
+
+function updateUpcoming() {
+  const now = new Date();
+  const all = [];
+  for (const s of SCHEDULES) {
+    const times = getAlertTimesToday(s);
+    for (const t of times) {
+      if (t > now) {
+        all.push({ time: t, label: s.label, color: `col-${s.color}`, emoji: s.emoji });
+      }
+    }
+  }
+  all.sort((a,b) => a.time - b.time);
+  const next5 = all.slice(0,5);
+
+  const list = document.getElementById('upcomingList');
+  if (!notificationsEnabled) {
+    list.innerHTML = '<div style="color:var(--text-3);font-size:13px;">Enable notifications to see upcoming alerts.</div>';
+    return;
+  }
+  if (next5.length === 0) {
+    list.innerHTML = '<div style="color:var(--text-3);font-size:13px;">No more alerts today. See you tomorrow.</div>';
+    return;
+  }
+  list.innerHTML = next5.map(item => `
+    <div class="upcoming-row">
+      <span class="upcoming-time ${item.color}">${formatTime(item.time)}</span>
+      <span class="upcoming-label">${item.emoji} ${item.label}</span>
+      <span class="upcoming-in">${formatCountdown(msUntil(item.time))}</span>
+    </div>
+  `).join('');
+}
+
+// ─── FIRE NOTIFICATION ───────────────────────────────────
+function fireNotification(schedule) {
+  if (!notificationsEnabled) return;
+  const now = new Date();
+  const timeStr = formatTime(now);
+
+  const titles = {
+    '15min': `⏱ ${timeStr} — 15-min mark`,
+    '1hr':   `🕐 ${timeStr} — Hour mark`,
+    '4hr':   `📊 ${timeStr} — 4-hour mark`,
+  };
+  const bodies = {
+    '15min': 'Quarter-hour interval reached.',
+    '1hr':   'Full hour reached.',
+    '4hr':   '4-hour block complete.',
+  };
+
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    navigator.serviceWorker.ready.then(reg => {
+      reg.showNotification(titles[schedule.id], {
+        body: bodies[schedule.id],
+        icon: './icon.png',
+        badge: './icon.png',
+        tag: schedule.id,
+        renotify: true,
+        silent: false,
+      });
+    });
+  } else {
+    new Notification(titles[schedule.id], {
+      body: bodies[schedule.id],
+    });
+  }
+}
+
+// ─── SCHEDULER ───────────────────────────────────────────
+function clearAllTimers() {
+  scheduledTimers.forEach(t => clearTimeout(t));
+  scheduledTimers = [];
+}
+
+function scheduleNext(schedule) {
+  const now = new Date();
+  const next = nextOccurrence(schedule);
+  const delay = next - now;
+
+  if (delay < 0) return;
+
+  const t = setTimeout(() => {
+    fireNotification(schedule);
+    updateNextBadges();
+    updateUpcoming();
+    scheduleNext(schedule); // chain to next
+  }, delay);
+
+  scheduledTimers.push(t);
+}
+
+function startScheduling() {
+  clearAllTimers();
+  for (const s of SCHEDULES) {
+    scheduleNext(s);
+  }
+  upcomingInterval = setInterval(updateUpcoming, 10000);
+  updateNextBadges();
+  updateUpcoming();
+}
+
+function stopScheduling() {
+  clearAllTimers();
+  if (upcomingInterval) clearInterval(upcomingInterval);
+}
+
+// ─── TOGGLE ──────────────────────────────────────────────
+async function handleToggle() {
+  if (notificationsEnabled) {
+    // Turn off
+    stopScheduling();
+    notificationsEnabled = false;
+    setUIState(false);
+    return;
+  }
+
+  // Request permission
+  let perm = Notification.permission;
+  if (perm === 'default') {
+    perm = await Notification.requestPermission();
+  }
+
+  if (perm === 'granted') {
+    notificationsEnabled = true;
+    setUIState(true);
+    startScheduling();
+    document.getElementById('permNotice').classList.add('hidden');
+  } else if (perm === 'denied') {
+    document.getElementById('permNotice').classList.remove('hidden');
+  }
+}
+
+function setUIState(on) {
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  const btn = document.getElementById('toggleBtn');
+  const count = document.getElementById('alertCount');
+
+  if (on) {
+    dot.className = 'dot on';
+    text.textContent = 'Active';
+    btn.textContent = 'Disable Notifications';
+    btn.classList.add('active');
+    count.textContent = countAlertsToday() + ' scheduled';
+  } else {
+    dot.className = 'dot';
+    text.textContent = 'Off';
+    btn.textContent = 'Enable Notifications';
+    btn.classList.remove('active');
+    count.textContent = '—';
+  }
+  updateUpcoming();
+}
+
+// ─── INIT ─────────────────────────────────────────────────
+async function init() {
+  registerSW();
+  updateClock();
+  clockInterval = setInterval(updateClock, 1000);
+
+  // Show install prompt if not in standalone
+  const installPrompt = document.getElementById('installPrompt');
+  if (isStandalone()) {
+    installPrompt.classList.add('hidden');
+  }
+
+  // If already granted, auto-start
+  if (Notification.permission === 'granted') {
+    notificationsEnabled = true;
+    setUIState(true);
+    startScheduling();
+  } else {
+    updateNextBadges();
+    document.getElementById('alertCount').textContent = countAlertsToday() + ' total today';
+  }
+}
+
+init();
+</script>
+</body>
+</html>
